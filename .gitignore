@@ -1,0 +1,15 @@
+__pycache__/
+*.pyc
+.DS_Store
+
+# Local practice sessions
+.mlc/
+Claude outputs/
+problems/*/solution.py
+problems/*/attempts/
+problems/*/questions.md
+problems/*/review.md
+tutorials/*/solution.py
+tutorials/*/attempts/
+tutorials/*/questions.md
+tutorials/*/review.md

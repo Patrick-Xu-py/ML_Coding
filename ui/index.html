@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ML coding practice</title>
+<link rel="stylesheet" href="/vendor/codemirror.css">
+<style>
+:root {
+  --bg: #f3f5f8;
+  --panel: #ffffff;
+  --side: #e8ecf1;
+  --ink: #18212b;
+  --muted: #5d6977;
+  --line: #d6dce4;
+  --accent: #1d4e89;
+  --accent-ink: #ffffff;
+  --pass: #1c7a4d;
+  --fail: #b3362b;
+  --warn: #8f5d00;
+  --wash-pass: #e4f3ea;
+  --wash-fail: #fbe9e6;
+  --code-bg: #eef1f5;
+  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  --serif: Charter, "Bitstream Charter", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --leftw: 46%;
+  --resh: 250px;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1a1f26;
+    --panel: #212730;
+    --side: #171b21;
+    --ink: #e3e8ee;
+    --muted: #97a3b1;
+    --line: #353e4a;
+    --accent: #86b6f2;
+    --accent-ink: #10202f;
+    --pass: #62c391;
+    --fail: #f0897c;
+    --warn: #e0ad4f;
+    --wash-pass: #1d3329;
+    --wash-fail: #3a2422;
+    --code-bg: #2a313b;
+  }
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { font: 14px/1.45 var(--sans); color: var(--ink); background: var(--bg); }
+button { font: inherit; color: inherit; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+code, pre, kbd { font-family: var(--mono); }
+
+#app { display: grid; grid-template-columns: 248px 1fr; height: 100vh; }
+
+/* ---------- sidebar ---------- */
+#side { background: var(--side); border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
+#side header { padding: 16px 16px 12px; }
+#side h1 { font: 600 15px/1.2 var(--sans); margin: 0 0 4px; }
+#sections { display: flex; flex-wrap: wrap; gap: 4px; margin: 12px 0 8px; }
+#sections a { padding: 4px 7px; color: var(--ink); text-decoration: none; border-radius: 4px; }
+#sections a[aria-current="page"] { background: var(--panel); box-shadow: inset 0 -2px 0 var(--accent); }
+.tutorial #clock, .tutorial #clockbar { display: none; }
+#tally { color: var(--muted); font-size: 13px; }
+#plist { flex: 1; overflow-y: auto; padding: 0 8px 8px; }
+.pitem { display: grid; grid-template-columns: 26px 1fr auto; gap: 2px 6px; width: 100%; text-align: left;
+  padding: 7px 8px; border: 0; background: none; border-radius: 6px; align-items: baseline; }
+.pitem:hover { background: color-mix(in srgb, var(--ink) 7%, transparent); }
+.pitem[aria-current="true"] { background: var(--panel); box-shadow: inset 3px 0 0 var(--accent); }
+.pitem .num { font: 12px var(--mono); color: var(--muted); }
+.pitem .name { font-size: 13.5px; line-height: 1.3; }
+.pitem .mark { font-size: 12px; white-space: nowrap; }
+.pitem .sub { grid-column: 2 / 4; font-size: 12px; color: var(--muted); }
+.mark.solved { color: var(--pass); font-weight: 600; }
+.mark.progress { color: var(--warn); }
+.mark.started { color: var(--muted); }
+#env { padding: 10px 16px 14px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); }
+#env span { display: block; }
+#env .missing { color: var(--fail); }
+#env .btn { margin: 8px 0 6px; font-size: 13px; color: var(--ink); }
+#env .why { line-height: 1.4; }
+#env pre { font: 11px/1.4 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 120px; overflow-y: auto;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 5px; padding: 6px 8px; margin: 6px 0 0; color: var(--ink); }
+
+/* ---------- workspace ---------- */
+#work { display: grid; grid-template-columns: var(--leftw) 6px 1fr; min-width: 0; min-height: 0; height: 100vh; }
+.drag-x { cursor: col-resize; background: var(--line); }
+.drag-x:hover, .drag-y:hover, .dragging { background: var(--accent); }
+#left, #right { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--panel); }
+
+.tabs { display: flex; gap: 2px; padding: 8px 12px 0; border-bottom: 1px solid var(--line); background: var(--bg); }
+.tab { border: 1px solid transparent; border-bottom: 0; background: none; padding: 7px 12px; border-radius: 6px 6px 0 0;
+  color: var(--muted); position: relative; top: 1px; }
+.tab[aria-selected="true"] { background: var(--panel); border-color: var(--line); color: var(--ink); font-weight: 600; }
+.tab .dot[hidden] { display: none; }
+.tab .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); margin-left: 6px; vertical-align: 1px; }
+.pane { flex: 1; overflow-y: auto; padding: 20px 26px 40px; display: none; }
+.pane.on { display: block; }
+
+/* the problem sheet: set like a printed handout */
+.sheet { font: 15.5px/1.62 var(--serif); max-width: 74ch; }
+.sheet h1 { font: 600 22px/1.25 var(--serif); margin: 0 0 4px; }
+.sheet h2 { font: 600 16.5px/1.3 var(--serif); margin: 26px 0 8px; }
+.sheet h3 { font: 600 15.5px/1.3 var(--serif); margin: 20px 0 6px; }
+.sheet p { margin: 0 0 12px; }
+.sheet ul, .sheet ol { padding-left: 22px; margin: 0 0 12px; }
+.sheet li { margin-bottom: 5px; }
+.sheet code { font-size: 13px; background: var(--code-bg); padding: 1px 4px; border-radius: 3px; }
+.sheet pre { background: var(--code-bg); padding: 11px 13px; border-radius: 6px; overflow-x: auto; margin: 0 0 14px; line-height: 1.5; }
+.sheet pre code { background: none; padding: 0; font-size: 12.5px; }
+.sheet table { border-collapse: collapse; margin: 0 0 14px; font-size: 14.5px; }
+.sheet th, .sheet td { border-bottom: 1px solid var(--line); padding: 6px 10px 6px 0; text-align: left; vertical-align: top; }
+.sheet th { font-weight: 600; }
+.sheet hr { border: 0; border-top: 1px solid var(--line); margin: 20px 0; }
+.sheetmeta { font: 13px var(--sans); color: var(--muted); margin-bottom: 18px; }
+
+.note { color: var(--muted); font-size: 13px; max-width: 64ch; }
+.btn { border: 1px solid var(--line); background: var(--panel); padding: 6px 12px; border-radius: 6px; }
+.btn:hover { border-color: var(--muted); }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+.btn.primary:hover { filter: brightness(1.08); }
+.btn:disabled { opacity: .55; cursor: default; }
+.btn.danger { color: var(--fail); }
+.hint { border-left: 3px solid var(--line); padding-left: 16px; margin-bottom: 22px; }
+.hint .n { font: 600 13px var(--sans); color: var(--muted); margin-bottom: 6px; }
+
+/* ask claude */
+.ask > section > h2 { font: 600 14px var(--sans); margin: 0 0 8px; }
+.ask .sheet h2:first-child { margin-top: 0; }
+.ask section { margin-bottom: 26px; }
+#questions { width: 100%; min-height: 130px; resize: vertical; font: 13.5px/1.5 var(--sans); color: var(--ink);
+  background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; }
+.sayrow { display: flex; align-items: center; gap: 8px; margin: 10px 0 4px; flex-wrap: wrap; }
+.say { font: 13px var(--mono); background: var(--code-bg); padding: 5px 10px; border-radius: 6px; }
+#qsaved { font-size: 12px; color: var(--muted); }
+.empty { border: 1px dashed var(--line); border-radius: 6px; padding: 14px 16px; color: var(--muted); font-size: 13.5px; max-width: 64ch; }
+
+/* ---------- editor column ---------- */
+#edhead { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--line); background: var(--bg); }
+#path { font: 12px var(--mono); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; }
+#savestate { font-size: 12px; color: var(--muted); white-space: nowrap; }
+#clock { font: 600 13px var(--mono); white-space: nowrap; }
+#clock.over { color: var(--warn); }
+#clock.done { color: var(--pass); }
+#clockbar { height: 3px; background: var(--line); }
+#clockbar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width 1s linear; }
+#clockbar.over i { background: var(--warn); }
+#clockbar.done i { background: var(--pass); }
+#editor { flex: 1; min-height: 0; overflow: hidden; }
+#editor .CodeMirror { height: 100%; font: 13px/1.55 var(--mono); background: var(--panel); color: var(--ink); }
+#editor textarea.plain { width: 100%; height: 100%; border: 0; resize: none; padding: 12px; font: 13px/1.55 var(--mono);
+  background: var(--panel); color: var(--ink); tab-size: 4; }
+.CodeMirror-gutters { background: var(--panel); border-right: 1px solid var(--line); }
+.CodeMirror-linenumber { color: var(--muted); opacity: .7; }
+.CodeMirror-cursor { border-left-color: var(--ink); }
+.CodeMirror-selected { background: color-mix(in srgb, var(--accent) 22%, transparent) !important; }
+.cm-s-default .cm-keyword { color: #8b3fb5; }
+.cm-s-default .cm-def { color: #1d4e89; font-weight: 600; }
+.cm-s-default .cm-builtin { color: #0f6f77; }
+.cm-s-default .cm-string { color: #a2471f; }
+.cm-s-default .cm-comment { color: #77828f; font-style: italic; }
+.cm-s-default .cm-number { color: #2b6d2f; }
+.cm-s-default .cm-operator { color: var(--ink); }
+.cm-s-default .cm-variable, .cm-s-default .cm-variable-2, .cm-s-default .cm-property { color: var(--ink); }
+.cm-s-default .cm-meta { color: #8f5d00; }
+@media (prefers-color-scheme: dark) {
+  .cm-s-default .cm-keyword { color: #cf9cf0; }
+  .cm-s-default .cm-def { color: #86b6f2; }
+  .cm-s-default .cm-builtin { color: #6fd0d3; }
+  .cm-s-default .cm-string { color: #f0a77c; }
+  .cm-s-default .cm-comment { color: #8894a2; }
+  .cm-s-default .cm-number { color: #9bd28f; }
+  .cm-s-default .cm-meta { color: #e0ad4f; }
+  div.CodeMirror span.CodeMirror-matchingbracket { color: #62c391; }
+}
+.drag-y { height: 6px; cursor: row-resize; background: var(--line); flex: none; }
+
+/* ---------- results ---------- */
+#results { height: var(--resh); flex: none; overflow-y: auto; padding: 12px 14px 20px; background: var(--panel); }
+#reshead { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 10px; }
+#tape { display: flex; gap: 4px; }
+#tape i { width: 14px; height: 14px; border-radius: 3px; border: 1.5px solid var(--line); }
+#tape i.pass { background: var(--pass); border-color: var(--pass); }
+#tape i.fail, #tape i.error { background: var(--fail); border-color: var(--fail); }
+#tape i.todo { background: none; border-style: dashed; border-color: var(--muted); }
+#ressum { font-weight: 600; }
+#ressum.pass { color: var(--pass); }
+.resmeta { color: var(--muted); font-size: 13px; }
+.trow { padding: 5px 0; border-top: 1px solid var(--line); }
+.trow .tname { font: 13px var(--mono); }
+.trow .st { display: inline-block; width: 18px; font-weight: 700; }
+.trow.pass .st { color: var(--pass); }
+.trow.fail .st, .trow.error .st { color: var(--fail); }
+.trow.todo { color: var(--muted); }
+.trow .ms { color: var(--muted); font-size: 12px; margin-left: 8px; }
+.trow pre { margin: 5px 0 4px 18px; padding: 8px 10px; background: var(--wash-fail); border-radius: 5px; font-size: 12.5px;
+  line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+.banner { padding: 9px 12px; border-radius: 6px; margin-bottom: 10px; font-size: 13.5px; }
+.banner.pass { background: var(--wash-pass); }
+.banner.fail { background: var(--wash-fail); }
+.banner pre { margin: 6px 0 0; white-space: pre-wrap; font-size: 12.5px; }
+details.raw { margin-top: 12px; }
+details.raw summary { color: var(--muted); font-size: 13px; cursor: pointer; }
+details.raw pre { background: var(--code-bg); padding: 10px 12px; border-radius: 6px; font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* ---------- start screen ---------- */
+#gate { grid-column: 1 / 4; display: none; align-items: center; justify-content: center; background: var(--panel); padding: 24px; }
+#gate.on { display: flex; }
+#gate .card { max-width: 46ch; }
+#gate .num { font: 13px var(--mono); color: var(--muted); }
+#gate h2 { font: 600 26px/1.2 var(--serif); margin: 4px 0 10px; }
+#gate p { color: var(--muted); margin: 0 0 18px; }
+#fatal { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); background: var(--fail); color: #fff;
+  padding: 9px 14px; border-radius: 6px; display: none; max-width: 80vw; font-size: 13px; }
+
+@media (max-width: 980px) {
+  #app { grid-template-columns: 1fr; height: auto; }
+  #side { border-right: 0; border-bottom: 1px solid var(--line); }
+  #plist { display: flex; overflow-x: auto; }
+  .pitem { min-width: 190px; }
+  #env { display: none; }
+  #work { grid-template-columns: 1fr; height: auto; }
+  .drag-x { display: none; }
+  #left { max-height: 60vh; }
+  #right { height: 90vh; }
+  #gate { grid-column: 1; min-height: 60vh; }
+}
+@media (prefers-reduced-motion: reduce) { #clockbar i { transition: none; } }
+</style>
+</head>
+<body>
+<div id="app">
+  <aside id="side">
+    <header>
+      <h1>ML coding practice</h1>
+      <nav id="sections" aria-label="Practice sections">
+        <a href="/" id="practice-link">Problems</a>
+        <a href="/?section=tutorial" id="tutorial-link">PyTorch tutorial</a>
+      </nav>
+      <div id="tally"></div>
+    </header>
+    <nav id="plist" aria-label="Problems"></nav>
+    <div id="env"></div>
+  </aside>
+
+  <main id="work">
+    <div id="gate">
+      <div class="card">
+        <div class="num" id="gnum"></div>
+        <h2 id="gtitle"></h2>
+        <p id="gmeta"></p>
+        <button class="btn primary" id="gstart">Start the clock</button>
+        <p id="gate-note" class="note" style="margin-top:14px">The statement appears when you start, so the timer measures the whole problem.</p>
+      </div>
+    </div>
+
+    <section id="left">
+      <div class="tabs" role="tablist">
+        <button class="tab" role="tab" data-tab="problem" aria-selected="true">Problem</button>
+        <button class="tab" role="tab" data-tab="hints" aria-selected="false">Hints <span id="hcount"></span></button>
+        <button class="tab" role="tab" data-tab="ask" aria-selected="false">Ask Claude<span class="dot" id="askdot" hidden></span></button>
+        <button class="tab" role="tab" data-tab="ref" aria-selected="false">Reference</button>
+      </div>
+      <div class="pane on" id="pane-problem"><div class="sheet"><h1 id="ptitle"></h1><div class="sheetmeta" id="pmeta"></div><div id="statement"></div></div></div>
+      <div class="pane" id="pane-hints"><div id="hintlist" class="sheet"></div><button class="btn" id="hintbtn"></button><p class="note" id="hintnote" style="margin-top:12px"></p></div>
+      <div class="pane ask" id="pane-ask">
+        <section>
+          <h2>Claude's review</h2>
+          <div id="review"></div>
+        </section>
+        <section>
+          <h2>Your questions for Claude</h2>
+          <textarea id="questions" placeholder="Anything you want answered about this problem: why a test fails, whether your approach is what an interviewer wants, a concept you want refreshed…"></textarea>
+          <div id="qsaved"></div>
+          <div class="sayrow"><span>Then say this in the Claude chat:</span><span class="say" id="saytext"></span><button class="btn" id="saycopy">Copy</button></div>
+          <p class="note">Claude reads this box, your code, your test results and your timing straight from the folder, so there is nothing to paste. The answer appears above. Lines starting with <code># Q:</code> in your code are answered too.</p>
+        </section>
+      </div>
+      <div class="pane" id="pane-ref"><div id="refbody"></div></div>
+    </section>
+
+    <div class="drag-x" id="dragx" title="Drag to resize"></div>
+
+    <section id="right">
+      <div id="edhead">
+        <span id="path"></span>
+        <span id="savestate"></span>
+        <span id="clock" title="Time on this problem"></span>
+        <button class="btn danger" id="resetbtn" title="Archive this attempt and start again from the empty stub">Reset</button>
+        <button class="btn primary" id="runbtn" title="Cmd/Ctrl + Enter">Run tests</button>
+      </div>
+      <div id="clockbar"><i></i></div>
+      <div id="editor"></div>
+      <div class="drag-y" id="dragy" title="Drag to resize"></div>
+      <div id="results"></div>
+    </section>
+  </main>
+</div>
+<div id="fatal" role="alert"></div>
+
+<script src="/vendor/marked.min.js"></script>
+<script src="/vendor/codemirror.js"></script>
+<script>
+"use strict";
+const TOKEN = "__MLC_TOKEN__";
+const $ = (id) => document.getElementById(id);
+const tutorial = new URLSearchParams(location.search).get("section") === "tutorial";
+$(tutorial ? "tutorial-link" : "practice-link").setAttribute("aria-current", "page");
+if (tutorial) {
+  document.body.classList.add("tutorial");
+  document.title = "PyTorch tutorial";
+  $("plist").setAttribute("aria-label", "Tutorial lessons");
+  $("gstart").textContent = "Open lesson";
+  $("gate-note").textContent = "Work through the example, then try the exercise in the editor.";
+  document.querySelector('[data-tab="problem"]').textContent = "Lesson";
+}
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const md = (s) => (window.marked ? marked.parse(s) : "<pre>" + esc(s) + "</pre>");
+const mmss = (s) => { s = Math.max(0, Math.floor(s)); return s >= 3600 ? Math.floor(s / 3600) + "h" + String(Math.floor(s % 3600 / 60)).padStart(2, "0") + "m" : Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
+
+let problems = [], cur = null, detail = null;
+let cm = null, plain = null, settingCode = false, dirty = false, saveTimer = null, running = false;
+let clockBase = null, qTimer = null, seenReview = null, resetArmed = null;
+
+async function api(path, body) {
+  const opt = { headers: { "X-MLC-Token": TOKEN } };
+  if (body !== undefined) { opt.method = "POST"; opt.headers["Content-Type"] = "application/json"; opt.body = JSON.stringify(body); }
+  let r;
+  try { r = await fetch("/api/" + path, opt); }
+  catch (e) { fatal("Cannot reach the practice server. Is `python3 mlc.py serve` still running in the terminal?"); throw e; }
+  const j = await r.json();
+  if (!r.ok) { fatal(j.error || r.statusText); throw new Error(j.error || r.statusText); }
+  $("fatal").style.display = "none";
+  return j;
+}
+function fatal(msg) { const f = $("fatal"); f.textContent = msg; f.style.display = "block"; }
+
+/* ---------- sidebar ---------- */
+function mark(p) {
+  if (p.solved) return ['solved', !tutorial && p.first_try ? "✓ first try" : "✓"];
+  if (p.status === "progress") return ['progress', p.last[0] + "/" + p.last[1]];
+  if (p.status === "started") return ['started', "started"];
+  return ['', ""];
+}
+function renderList() {
+  const solved = problems.filter((p) => p.solved).length;
+  $("tally").textContent = solved + " of " + problems.length + (tutorial ? " lessons complete" : " solved");
+  $("plist").innerHTML = problems.map((p) => {
+    const [cls, txt] = mark(p);
+    const sub = [p.lib, p.minutes + " min"];
+    if (!tutorial && p.solved && p.solve_secs != null) sub.push("took " + mmss(p.solve_secs));
+    return '<button class="pitem" data-id="' + p.id + '" aria-current="' + (p.id === cur) + '">' +
+      '<span class="num">' + p.num + '</span><span class="name">' + esc(p.title) + '</span>' +
+      '<span class="mark ' + cls + '">' + txt + '</span><span class="sub">' + esc(sub.join(", ")) + '</span></button>';
+  }).join("");
+}
+$("plist").addEventListener("click", (e) => { const b = e.target.closest(".pitem"); if (b) openProblem(b.dataset.id); });
+let setupTimer = null;
+function renderEnv(env, setup) {
+  const row = (name, v) => '<span class="' + (v ? "" : "missing") + '">' + name + " " + (v || "not installed") + "</span>";
+  let h = "<span>Tests run with Python " + esc(env.python) + (env.private_env ? " (private environment)" : "") + "</span>" + row("numpy", env.numpy) + row("torch", env.torch);
+  const missing = !env.numpy || !env.torch, st = setup ? setup.state : "idle";
+  const log = setup && setup.log.length ? "<pre>" + esc(setup.log.join("\n")) + "</pre>" : "";
+  if (st === "running") h += '<span class="why" style="margin-top:8px">Installing. Torch is a large download, so this takes a few minutes.</span>' + log;
+  else if (missing) h += (st === "failed" ? '<span class="missing" style="margin-top:8px">The install did not finish.</span>' + log : "") +
+    '<button class="btn" id="setupbtn">' + (st === "failed" ? "Try the install again" : "Install numpy and torch") + '</button>' +
+    '<span class="why">Goes into a private environment in ~/.mlc-practice. Nothing else on your computer changes.</span>';
+  $("env").innerHTML = h;
+  const pre = $("env").querySelector("pre"); if (pre) pre.scrollTop = pre.scrollHeight;
+  const b = $("setupbtn");
+  if (b) b.addEventListener("click", async () => { const r = await api("setup", {}); renderEnv(r.env, r); watchSetup(); });
+  if (st === "running") watchSetup();
+}
+function watchSetup() {
+  if (setupTimer) return;
+  setupTimer = setInterval(async () => {
+    let r; try { r = await api("setup"); } catch (e) { return; }
+    renderEnv(r.env, r);
+    if (r.state !== "running") { clearInterval(setupTimer); setupTimer = null; }
+  }, 1500);
+}
+async function refreshState() {
+  const s = await api("state");
+  if (tutorial && !s.lessons) {
+    throw new Error("Restart the practice server with python3 mlc.py serve, then reload this page to open the tutorial.");
+  }
+  problems = tutorial ? s.lessons : s.problems; renderEnv(s.env, s.setup); renderList();
+}
+
+/* ---------- editor ---------- */
+function makeEditor() {
+  const host = $("editor");
+  if (window.CodeMirror) {
+    cm = CodeMirror(host, {
+      mode: "python", lineNumbers: true, indentUnit: 4, tabSize: 4, indentWithTabs: false,
+      matchBrackets: true, autoCloseBrackets: true, lineWrapping: false,
+      extraKeys: {
+        Tab: (c) => c.somethingSelected() ? c.indentSelection("add") : c.replaceSelection("    ", "end"),
+        "Shift-Tab": (c) => c.indentSelection("subtract"),
+        "Cmd-/": "toggleComment", "Ctrl-/": "toggleComment",
+        "Cmd-Enter": () => runTests(), "Ctrl-Enter": () => runTests(),
+        "Cmd-S": () => saveNow(), "Ctrl-S": () => saveNow(),
+      },
+    });
+    cm.on("change", onEdit);
+  } else {
+    plain = document.createElement("textarea");
+    plain.className = "plain"; plain.spellcheck = false;
+    plain.addEventListener("input", onEdit);
+    plain.addEventListener("keydown", (e) => {
+      if (e.key === "Tab") { e.preventDefault(); const s = plain.selectionStart; plain.setRangeText("    ", s, plain.selectionEnd, "end"); onEdit(); }
+    });
+    host.appendChild(plain);
+  }
+}
+const getCode = () => (cm ? cm.getValue() : plain.value);
+function setCode(text) {
+  settingCode = true;
+  if (cm) { cm.setValue(text); cm.clearHistory(); } else plain.value = text;
+  settingCode = false; dirty = false; $("savestate").textContent = "";
+}
+function onEdit() {
+  if (settingCode) return;
+  dirty = true; $("savestate").textContent = "Unsaved";
+  clearTimeout(saveTimer); saveTimer = setTimeout(saveNow, 700);
+}
+async function saveNow() {
+  clearTimeout(saveTimer);
+  if (!dirty || !detail || !detail.started) return;
+  const id = cur, code = getCode();
+  const r = await api("problem/" + id + "/save", { code });
+  if (id === cur) { detail.code_mtime = r.code_mtime; if (getCode() === code) { dirty = false; $("savestate").textContent = "Saved"; } }
+}
+
+/* ---------- problem ---------- */
+async function openProblem(id) {
+  if (dirty) await saveNow();
+  cur = id; location.hash = id.slice(0, 2);
+  renderList();
+  showDetail(await api("problem/" + id), true);
+}
+function showDetail(d, fresh) {
+  detail = d;
+  const i = problems.findIndex((p) => p.id === d.id);
+  if (i >= 0) { problems[i] = Object.assign(problems[i], pick(d)); renderList(); }
+  const gate = !d.started;
+  $("gate").classList.toggle("on", gate);
+  $("left").style.display = $("right").style.display = $("dragx").style.display = gate ? "none" : "";
+  if (gate) {
+    $("gnum").textContent = (tutorial ? "Lesson " : "Problem ") + d.num;
+    $("gtitle").textContent = d.title;
+    $("gmeta").textContent = tutorial ? "About " + d.minutes + " minutes." : "Uses " + d.lib + ". Target time " + d.minutes + " minutes.";
+    return;
+  }
+  $("ptitle").textContent = d.title;
+  $("pmeta").textContent = tutorial ? "Lesson " + d.num + " · about " + d.minutes + " minutes" : "Problem " + d.num + ", " + d.lib + ", target " + d.minutes + " minutes";
+  $("statement").innerHTML = md(d.statement.replace(/^# .*\n/, "").replace(/<!--[\s\S]*?-->\n?/, ""));
+  $("path").textContent = d.path;
+  $("saytext").textContent = "review " + d.num;
+  if (fresh) {
+    setCode(d.code);
+    $("questions").value = d.questions; $("qsaved").textContent = "";
+    selectTab("problem");
+    seenReview = d.review_mtime;
+    $("askdot").hidden = true;
+    renderResults(d.last_run);
+    disarmReset();
+    if (cm) { cm.refresh(); cm.focus(); }
+  }
+  renderHints(); renderReview(); renderRef(); startClock();
+}
+const pick = (d) => ({ status: d.status, started: d.started, solved: d.solved, first_try: d.first_try, runs: d.runs, solve_secs: d.solve_secs, last: d.last, hints_used: d.hints_used, peeked: d.peeked });
+
+$("gstart").addEventListener("click", async () => showDetail(await api("problem/" + cur + "/start", {}), true));
+
+function renderHints() {
+  const d = detail;
+  $("hcount").textContent = d.hints_total ? "(" + d.hints.length + "/" + d.hints_total + ")" : "";
+  $("hintlist").innerHTML = d.hints.map((h, i) => '<div class="hint"><div class="n">Hint ' + (i + 1) + " of " + d.hints_total + "</div>" + md(h) + "</div>").join("");
+  const left = d.hints_total - d.hints.length;
+  $("hintbtn").hidden = left === 0;
+  $("hintbtn").textContent = d.hints.length ? "Show the next hint" : "Show the first hint";
+  $("hintnote").textContent = left === 0
+    ? "That was the last canned hint. Still stuck? Say “hint " + d.num + "” in the Claude chat and Claude will look at your current code."
+    : "Hints go from a nudge to nearly the full answer. Each one you open is recorded.";
+}
+$("hintbtn").addEventListener("click", async () => showDetail(await api("problem/" + cur + "/hint", {}), false));
+
+function renderReview() {
+  const d = detail;
+  $("review").innerHTML = d.review
+    ? '<div class="sheet">' + md(d.review) + "</div>"
+    : '<div class="empty">No review yet. Say “review ' + d.num + '” in the Claude chat and the feedback shows up here.</div>';
+}
+function renderRef() {
+  const d = detail;
+  $("refbody").innerHTML = d.reference
+    ? '<div class="sheet"><pre><code>' + esc(d.reference) + "</code></pre></div>"
+    : '<p class="note" style="margin-bottom:14px">Opening the reference solution is recorded as “peeked” for this attempt. Try the hints first.</p><button class="btn" id="refbtn">Show the reference solution</button>';
+  const b = $("refbtn");
+  if (b) b.addEventListener("click", async () => showDetail(await api("problem/" + cur + "/ref", {}), false));
+}
+
+/* ---------- tabs ---------- */
+function selectTab(name) {
+  document.querySelectorAll(".tab").forEach((t) => t.setAttribute("aria-selected", t.dataset.tab === name));
+  document.querySelectorAll(".pane").forEach((p) => p.classList.toggle("on", p.id === "pane-" + name));
+  if (name === "ask" && detail) { seenReview = detail.review_mtime; $("askdot").hidden = true; }
+}
+document.querySelector(".tabs").addEventListener("click", (e) => { const t = e.target.closest(".tab"); if (t) selectTab(t.dataset.tab); });
+
+/* ---------- questions for Claude ---------- */
+$("questions").addEventListener("input", () => {
+  $("qsaved").textContent = "Saving…";
+  clearTimeout(qTimer);
+  const id = cur;
+  qTimer = setTimeout(async () => { await api("problem/" + id + "/questions", { text: $("questions").value }); if (id === cur) $("qsaved").textContent = "Saved to questions.md"; }, 600);
+});
+$("saycopy").addEventListener("click", async () => {
+  const t = $("saytext").textContent;
+  try { await navigator.clipboard.writeText(t); } catch (e) { const r = document.createRange(); r.selectNodeContents($("saytext")); getSelection().removeAllRanges(); getSelection().addRange(r); document.execCommand("copy"); }
+  $("saycopy").textContent = "Copied"; setTimeout(() => ($("saycopy").textContent = "Copy"), 1400);
+});
+
+/* ---------- clock ---------- */
+function startClock() { clockBase = detail.elapsed_s == null ? null : { s: detail.elapsed_s, at: Date.now() }; tick(); }
+function tick() {
+  if (tutorial || !detail || !detail.started) return;
+  const c = $("clock"), bar = $("clockbar"), target = detail.minutes * 60;
+  let secs = null, cls = "";
+  if (detail.solved) { secs = detail.solve_secs; cls = "done"; c.textContent = secs == null ? "Solved" : "Solved in " + mmss(secs); }
+  else if (clockBase) { secs = clockBase.s + (Date.now() - clockBase.at) / 1000; cls = target && secs > target ? "over" : ""; c.textContent = mmss(secs) + " of " + detail.minutes + ":00"; }
+  else c.textContent = "";
+  c.className = cls; bar.className = cls;
+  bar.firstElementChild.style.width = secs == null || !target ? (detail.solved ? "100%" : "0") : Math.min(100, 100 * secs / target) + "%";
+}
+setInterval(tick, 1000);
+
+/* ---------- running tests ---------- */
+async function runTests() {
+  if (running || !detail || !detail.started) return;
+  running = true; clearTimeout(saveTimer);
+  const btn = $("runbtn"); btn.disabled = true; btn.textContent = "Running…";
+  const id = cur, code = getCode();
+  try {
+    const r = await api("problem/" + id + "/test", { code });
+    if (id !== cur) return;
+    if (getCode() === code) { dirty = false; $("savestate").textContent = "Saved"; }
+    showDetail(r.detail, false);
+    renderResults(r.run, r.solved_now);
+  } finally { running = false; btn.disabled = false; btn.textContent = "Run tests"; }
+}
+$("runbtn").addEventListener("click", runTests);
+
+function renderResults(run, solvedNow) {
+  const el = $("results");
+  if (!run && tutorial) { el.innerHTML = '<p class="note">Use Run tests to check your exercise. Your print output appears here too.</p>'; return; }
+  if (!run) { el.innerHTML = '<p class="note">No test run yet. Write the whole solution first, trace a small example in your head, then press Run tests (Cmd/Ctrl + Enter).</p>'; return; }
+  const tests = run.tests || [];
+  let h = "";
+  if (run.timed_out) h += '<div class="banner fail">The run was stopped after 120 seconds. Look for an infinite loop or an implementation that is far too slow.</div>';
+  else if (run.error === "import_error") h += '<div class="banner fail">solution.py could not be imported, so no test ran.<pre>' + esc(run.error_text || "") + "</pre></div>";
+  else if (run.error === "missing_dependency") h += '<div class="banner fail"><pre>' + esc(run.error_text || "") + "</pre></div>";
+  else if (run.error === "crash") h += '<div class="banner fail">The test process crashed before finishing. The raw output below has the details.</div>';
+  const allPass = run.total > 0 && run.passed === run.total;
+  if (allPass && tutorial) h += '<div class="banner pass">Lesson complete.</div>';
+  else if (allPass) h += '<div class="banner pass">' + (solvedNow ? "Solved" + (run.run_no === 1 ? " on the first run" : "") + ". " : "") +
+    "For feedback the way an interviewer would give it, say “review " + detail.num + "” in the Claude chat.</div>";
+  if (run.total > 0 || !run.error) h += '<div id="reshead"><div id="tape">' + tests.map((t) => '<i class="' + t.status + '" title="' + esc(t.name) + '"></i>').join("") + "</div>" +
+    '<span id="ressum" class="' + (allPass ? "pass" : "") + '">' + run.passed + " of " + run.total + " tests pass</span>" +
+    '<span class="resmeta">Run ' + run.run_no + "</span>" +
+    (!tutorial && run.elapsed_s != null ? '<span class="resmeta">' + mmss(run.elapsed_s) + " on the clock</span>" : "") + "</div>";
+  const sym = { pass: "✓", fail: "✗", error: "✗", todo: "…" };
+  h += tests.map((t) => '<div class="trow ' + t.status + '"><span class="st">' + sym[t.status] + '</span><span class="tname">' + esc(t.name) + "</span>" +
+    (t.status === "todo" ? '<span class="ms">not implemented yet</span>' : t.status === "error" ? '<span class="ms">raised an exception</span>' : t.ms >= 50 ? '<span class="ms">' + t.ms + " ms</span>" : "") +
+    (t.msg ? "<pre>" + esc(t.msg) + "</pre>" : "") + "</div>").join("");
+  h += '<details class="raw"><summary>Raw output, including your print() calls and warnings</summary><pre>' + esc(run.output || "") + "</pre></details>";
+  el.innerHTML = h; el.scrollTop = 0;
+}
+
+/* ---------- reset (two clicks, no dialog) ---------- */
+function disarmReset() { clearTimeout(resetArmed); resetArmed = null; $("resetbtn").textContent = "Reset"; }
+$("resetbtn").addEventListener("click", async () => {
+  if (!resetArmed) { $("resetbtn").textContent = "Click again to reset"; resetArmed = setTimeout(disarmReset, 3500); return; }
+  disarmReset(); dirty = false; clearTimeout(saveTimer);
+  showDetail(await api("problem/" + cur + "/reset", {}), true);
+});
+
+/* ---------- resizing ---------- */
+function dragger(handle, onMove) {
+  handle.addEventListener("pointerdown", (e) => {
+    handle.setPointerCapture(e.pointerId); handle.classList.add("dragging");
+    const move = (ev) => onMove(ev);
+    const up = () => { handle.classList.remove("dragging"); handle.removeEventListener("pointermove", move); handle.removeEventListener("pointerup", up); if (cm) cm.refresh(); };
+    handle.addEventListener("pointermove", move); handle.addEventListener("pointerup", up);
+  });
+}
+dragger($("dragx"), (e) => { const r = $("work").getBoundingClientRect(); const pct = Math.min(70, Math.max(22, 100 * (e.clientX - r.left) / r.width)); document.documentElement.style.setProperty("--leftw", pct + "%"); });
+dragger($("dragy"), (e) => { const r = $("right").getBoundingClientRect(); const h = Math.min(r.height - 160, Math.max(70, r.bottom - e.clientY)); document.documentElement.style.setProperty("--resh", h + "px"); });
+
+/* ---------- keys, polling ---------- */
+document.addEventListener("keydown", (e) => {
+  if (!(e.metaKey || e.ctrlKey)) return;
+  if (e.key === "Enter") { e.preventDefault(); runTests(); }
+  else if (e.key.toLowerCase() === "s") { e.preventDefault(); saveNow(); }
+});
+window.addEventListener("beforeunload", () => { if (dirty && detail && detail.started) fetch("/api/problem/" + cur + "/save", { method: "POST", keepalive: true, headers: { "X-MLC-Token": TOKEN, "Content-Type": "application/json" }, body: JSON.stringify({ code: getCode() }) }); });
+
+// Pick up what changes on disk: a review Claude wrote, or the file edited in another editor.
+async function poll() {
+  if (document.hidden || !detail || !detail.started || running) return;
+  const id = cur; let d;
+  try { d = await api("problem/" + id); } catch (e) { return; }
+  if (id !== cur) return;
+  if (d.review_mtime !== detail.review_mtime) {
+    detail.review = d.review; detail.review_mtime = d.review_mtime; renderReview();
+    const onAsk = $("pane-ask").classList.contains("on");
+    if (onAsk) seenReview = d.review_mtime; else $("askdot").hidden = d.review_mtime === seenReview;
+  }
+  if (!dirty && d.code_mtime !== detail.code_mtime && d.code !== getCode()) { const pos = cm && cm.getCursor(); setCode(d.code); if (pos) cm.setCursor(pos); }
+  detail.code_mtime = d.code_mtime;
+}
+setInterval(poll, 5000);
+document.addEventListener("visibilitychange", poll);
+
+(async function init() {
+  makeEditor();
+  await refreshState();
+  const want = location.hash.replace("#", "");
+  const first = problems.find((p) => p.num === want) || problems.find((p) => !p.solved) || problems[0];
+  if (first) await openProblem(first.id);
+})().catch(e => fatal(e.message));
+</script>
+</body>
+</html>
