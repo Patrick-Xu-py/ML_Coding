@@ -5,248 +5,33 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ML coding practice</title>
 <link rel="stylesheet" href="/vendor/codemirror.css">
-<style>
-:root {
-  --bg: #f3f5f8;
-  --panel: #ffffff;
-  --side: #e8ecf1;
-  --ink: #18212b;
-  --muted: #5d6977;
-  --line: #d6dce4;
-  --accent: #1d4e89;
-  --accent-ink: #ffffff;
-  --pass: #1c7a4d;
-  --fail: #b3362b;
-  --warn: #8f5d00;
-  --wash-pass: #e4f3ea;
-  --wash-fail: #fbe9e6;
-  --code-bg: #eef1f5;
-  --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
-  --serif: Charter, "Bitstream Charter", "Iowan Old Style", "Palatino Linotype", Georgia, serif;
-  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-  --leftw: 46%;
-  --resh: 250px;
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #1a1f26;
-    --panel: #212730;
-    --side: #171b21;
-    --ink: #e3e8ee;
-    --muted: #97a3b1;
-    --line: #353e4a;
-    --accent: #86b6f2;
-    --accent-ink: #10202f;
-    --pass: #62c391;
-    --fail: #f0897c;
-    --warn: #e0ad4f;
-    --wash-pass: #1d3329;
-    --wash-fail: #3a2422;
-    --code-bg: #2a313b;
-  }
-}
-* { box-sizing: border-box; }
-html, body { height: 100%; margin: 0; }
-body { font: 14px/1.45 var(--sans); color: var(--ink); background: var(--bg); }
-button { font: inherit; color: inherit; cursor: pointer; }
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-code, pre, kbd { font-family: var(--mono); }
-
-#app { display: grid; grid-template-columns: 248px 1fr; height: 100vh; }
-
-/* ---------- sidebar ---------- */
-#side { background: var(--side); border-right: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
-#side header { padding: 16px 16px 12px; }
-#side h1 { font: 600 15px/1.2 var(--sans); margin: 0 0 4px; }
-#sections { display: flex; flex-wrap: wrap; gap: 4px; margin: 12px 0 8px; }
-#sections a { padding: 4px 7px; color: var(--ink); text-decoration: none; border-radius: 4px; }
-#sections a[aria-current="page"] { background: var(--panel); box-shadow: inset 0 -2px 0 var(--accent); }
-.tutorial #clock, .tutorial #clockbar { display: none; }
-#tally { color: var(--muted); font-size: 13px; }
-#plist { flex: 1; overflow-y: auto; padding: 0 8px 8px; }
-.pitem { display: grid; grid-template-columns: 26px 1fr auto; gap: 2px 6px; width: 100%; text-align: left;
-  padding: 7px 8px; border: 0; background: none; border-radius: 6px; align-items: baseline; }
-.pitem:hover { background: color-mix(in srgb, var(--ink) 7%, transparent); }
-.pitem[aria-current="true"] { background: var(--panel); box-shadow: inset 3px 0 0 var(--accent); }
-.pitem .num { font: 12px var(--mono); color: var(--muted); }
-.pitem .name { font-size: 13.5px; line-height: 1.3; }
-.pitem .mark { font-size: 12px; white-space: nowrap; }
-.pitem .sub { grid-column: 2 / 4; font-size: 12px; color: var(--muted); }
-.mark.solved { color: var(--pass); font-weight: 600; }
-.mark.progress { color: var(--warn); }
-.mark.started { color: var(--muted); }
-#env { padding: 10px 16px 14px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); }
-#env span { display: block; }
-#env .missing { color: var(--fail); }
-#env .btn { margin: 8px 0 6px; font-size: 13px; color: var(--ink); }
-#env .why { line-height: 1.4; }
-#env pre { font: 11px/1.4 var(--mono); white-space: pre-wrap; overflow-wrap: anywhere; max-height: 120px; overflow-y: auto;
-  background: var(--panel); border: 1px solid var(--line); border-radius: 5px; padding: 6px 8px; margin: 6px 0 0; color: var(--ink); }
-
-/* ---------- workspace ---------- */
-#work { display: grid; grid-template-columns: var(--leftw) 6px 1fr; min-width: 0; min-height: 0; height: 100vh; }
-.drag-x { cursor: col-resize; background: var(--line); }
-.drag-x:hover, .drag-y:hover, .dragging { background: var(--accent); }
-#left, #right { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--panel); }
-
-.tabs { display: flex; gap: 2px; padding: 8px 12px 0; border-bottom: 1px solid var(--line); background: var(--bg); }
-.tab { border: 1px solid transparent; border-bottom: 0; background: none; padding: 7px 12px; border-radius: 6px 6px 0 0;
-  color: var(--muted); position: relative; top: 1px; }
-.tab[aria-selected="true"] { background: var(--panel); border-color: var(--line); color: var(--ink); font-weight: 600; }
-.tab .dot[hidden] { display: none; }
-.tab .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); margin-left: 6px; vertical-align: 1px; }
-.pane { flex: 1; overflow-y: auto; padding: 20px 26px 40px; display: none; }
-.pane.on { display: block; }
-
-/* the problem sheet: set like a printed handout */
-.sheet { font: 15.5px/1.62 var(--serif); max-width: 74ch; }
-.sheet h1 { font: 600 22px/1.25 var(--serif); margin: 0 0 4px; }
-.sheet h2 { font: 600 16.5px/1.3 var(--serif); margin: 26px 0 8px; }
-.sheet h3 { font: 600 15.5px/1.3 var(--serif); margin: 20px 0 6px; }
-.sheet p { margin: 0 0 12px; }
-.sheet ul, .sheet ol { padding-left: 22px; margin: 0 0 12px; }
-.sheet li { margin-bottom: 5px; }
-.sheet code { font-size: 13px; background: var(--code-bg); padding: 1px 4px; border-radius: 3px; }
-.sheet pre { background: var(--code-bg); padding: 11px 13px; border-radius: 6px; overflow-x: auto; margin: 0 0 14px; line-height: 1.5; }
-.sheet pre code { background: none; padding: 0; font-size: 12.5px; }
-.sheet table { border-collapse: collapse; margin: 0 0 14px; font-size: 14.5px; }
-.sheet th, .sheet td { border-bottom: 1px solid var(--line); padding: 6px 10px 6px 0; text-align: left; vertical-align: top; }
-.sheet th { font-weight: 600; }
-.sheet hr { border: 0; border-top: 1px solid var(--line); margin: 20px 0; }
-.sheetmeta { font: 13px var(--sans); color: var(--muted); margin-bottom: 18px; }
-
-.note { color: var(--muted); font-size: 13px; max-width: 64ch; }
-.btn { border: 1px solid var(--line); background: var(--panel); padding: 6px 12px; border-radius: 6px; }
-.btn:hover { border-color: var(--muted); }
-.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
-.btn.primary:hover { filter: brightness(1.08); }
-.btn:disabled { opacity: .55; cursor: default; }
-.btn.danger { color: var(--fail); }
-.hint { border-left: 3px solid var(--line); padding-left: 16px; margin-bottom: 22px; }
-.hint .n { font: 600 13px var(--sans); color: var(--muted); margin-bottom: 6px; }
-
-/* ask claude */
-.ask > section > h2 { font: 600 14px var(--sans); margin: 0 0 8px; }
-.ask .sheet h2:first-child { margin-top: 0; }
-.ask section { margin-bottom: 26px; }
-#questions { width: 100%; min-height: 130px; resize: vertical; font: 13.5px/1.5 var(--sans); color: var(--ink);
-  background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; }
-.sayrow { display: flex; align-items: center; gap: 8px; margin: 10px 0 4px; flex-wrap: wrap; }
-.say { font: 13px var(--mono); background: var(--code-bg); padding: 5px 10px; border-radius: 6px; }
-#qsaved { font-size: 12px; color: var(--muted); }
-.empty { border: 1px dashed var(--line); border-radius: 6px; padding: 14px 16px; color: var(--muted); font-size: 13.5px; max-width: 64ch; }
-
-/* ---------- editor column ---------- */
-#edhead { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--line); background: var(--bg); }
-#path { font: 12px var(--mono); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; }
-#savestate { font-size: 12px; color: var(--muted); white-space: nowrap; }
-#clock { font: 600 13px var(--mono); white-space: nowrap; }
-#clock.over { color: var(--warn); }
-#clock.done { color: var(--pass); }
-#clockbar { height: 3px; background: var(--line); }
-#clockbar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width 1s linear; }
-#clockbar.over i { background: var(--warn); }
-#clockbar.done i { background: var(--pass); }
-#editor { flex: 1; min-height: 0; overflow: hidden; }
-#editor .CodeMirror { height: 100%; font: 13px/1.55 var(--mono); background: var(--panel); color: var(--ink); }
-#editor textarea.plain { width: 100%; height: 100%; border: 0; resize: none; padding: 12px; font: 13px/1.55 var(--mono);
-  background: var(--panel); color: var(--ink); tab-size: 4; }
-.CodeMirror-gutters { background: var(--panel); border-right: 1px solid var(--line); }
-.CodeMirror-linenumber { color: var(--muted); opacity: .7; }
-.CodeMirror-cursor { border-left-color: var(--ink); }
-.CodeMirror-selected { background: color-mix(in srgb, var(--accent) 22%, transparent) !important; }
-.cm-s-default .cm-keyword { color: #8b3fb5; }
-.cm-s-default .cm-def { color: #1d4e89; font-weight: 600; }
-.cm-s-default .cm-builtin { color: #0f6f77; }
-.cm-s-default .cm-string { color: #a2471f; }
-.cm-s-default .cm-comment { color: #77828f; font-style: italic; }
-.cm-s-default .cm-number { color: #2b6d2f; }
-.cm-s-default .cm-operator { color: var(--ink); }
-.cm-s-default .cm-variable, .cm-s-default .cm-variable-2, .cm-s-default .cm-property { color: var(--ink); }
-.cm-s-default .cm-meta { color: #8f5d00; }
-@media (prefers-color-scheme: dark) {
-  .cm-s-default .cm-keyword { color: #cf9cf0; }
-  .cm-s-default .cm-def { color: #86b6f2; }
-  .cm-s-default .cm-builtin { color: #6fd0d3; }
-  .cm-s-default .cm-string { color: #f0a77c; }
-  .cm-s-default .cm-comment { color: #8894a2; }
-  .cm-s-default .cm-number { color: #9bd28f; }
-  .cm-s-default .cm-meta { color: #e0ad4f; }
-  div.CodeMirror span.CodeMirror-matchingbracket { color: #62c391; }
-}
-.drag-y { height: 6px; cursor: row-resize; background: var(--line); flex: none; }
-
-/* ---------- results ---------- */
-#results { height: var(--resh); flex: none; overflow-y: auto; padding: 12px 14px 20px; background: var(--panel); }
-#reshead { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 10px; }
-#tape { display: flex; gap: 4px; }
-#tape i { width: 14px; height: 14px; border-radius: 3px; border: 1.5px solid var(--line); }
-#tape i.pass { background: var(--pass); border-color: var(--pass); }
-#tape i.fail, #tape i.error { background: var(--fail); border-color: var(--fail); }
-#tape i.todo { background: none; border-style: dashed; border-color: var(--muted); }
-#ressum { font-weight: 600; }
-#ressum.pass { color: var(--pass); }
-.resmeta { color: var(--muted); font-size: 13px; }
-.trow { padding: 5px 0; border-top: 1px solid var(--line); }
-.trow .tname { font: 13px var(--mono); }
-.trow .st { display: inline-block; width: 18px; font-weight: 700; }
-.trow.pass .st { color: var(--pass); }
-.trow.fail .st, .trow.error .st { color: var(--fail); }
-.trow.todo { color: var(--muted); }
-.trow .ms { color: var(--muted); font-size: 12px; margin-left: 8px; }
-.trow pre { margin: 5px 0 4px 18px; padding: 8px 10px; background: var(--wash-fail); border-radius: 5px; font-size: 12.5px;
-  line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
-.banner { padding: 9px 12px; border-radius: 6px; margin-bottom: 10px; font-size: 13.5px; }
-.banner.pass { background: var(--wash-pass); }
-.banner.fail { background: var(--wash-fail); }
-.banner pre { margin: 6px 0 0; white-space: pre-wrap; font-size: 12.5px; }
-details.raw { margin-top: 12px; }
-details.raw summary { color: var(--muted); font-size: 13px; cursor: pointer; }
-details.raw pre { background: var(--code-bg); padding: 10px 12px; border-radius: 6px; font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
-
-/* ---------- start screen ---------- */
-#gate { grid-column: 1 / 4; display: none; align-items: center; justify-content: center; background: var(--panel); padding: 24px; }
-#gate.on { display: flex; }
-#gate .card { max-width: 46ch; }
-#gate .num { font: 13px var(--mono); color: var(--muted); }
-#gate h2 { font: 600 26px/1.2 var(--serif); margin: 4px 0 10px; }
-#gate p { color: var(--muted); margin: 0 0 18px; }
-#fatal { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); background: var(--fail); color: #fff;
-  padding: 9px 14px; border-radius: 6px; display: none; max-width: 80vw; font-size: 13px; }
-
-@media (max-width: 980px) {
-  #app { grid-template-columns: 1fr; height: auto; }
-  #side { border-right: 0; border-bottom: 1px solid var(--line); }
-  #plist { display: flex; overflow-x: auto; }
-  .pitem { min-width: 190px; }
-  #env { display: none; }
-  #work { grid-template-columns: 1fr; height: auto; }
-  .drag-x { display: none; }
-  #left { max-height: 60vh; }
-  #right { height: 90vh; }
-  #gate { grid-column: 1; min-height: 60vh; }
-}
-@media (prefers-reduced-motion: reduce) { #clockbar i { transition: none; } }
-</style>
+<link rel="stylesheet" href="/practice.css">
 </head>
 <body>
 <div id="app">
+  <header class="masthead">
+    <h1><span class="brand-mark" aria-hidden="true"></span>ML Coding</h1>
+    <nav id="sections" aria-label="Practice sections">
+      <a href="/" id="practice-link">Problems</a>
+      <a href="/?section=tutorial" id="tutorial-link">PyTorch tutorial</a>
+      <a href="/?section=numpy" id="numpy-link">NumPy tutorial</a>
+    </nav>
+    <button class="btn" id="library-toggle" aria-controls="side" aria-expanded="false">Library</button>
+  </header>
   <aside id="side">
     <header>
-      <h1>ML coding practice</h1>
-      <nav id="sections" aria-label="Practice sections">
-        <a href="/" id="practice-link">Problems</a>
-        <a href="/?section=tutorial" id="tutorial-link">PyTorch tutorial</a>
-      </nav>
+      <h2 id="library-title">Problem library</h2>
       <div id="tally"></div>
+      <progress id="library-progress" aria-labelledby="tally"></progress>
     </header>
-    <nav id="plist" aria-label="Problems"></nav>
-    <div id="env"></div>
+    <nav id="plist" aria-labelledby="library-title"></nav>
+    <details id="runtime"><summary>Python environment</summary><div id="env"></div></details>
   </aside>
 
   <main id="work">
     <div id="gate">
       <div class="card">
+        <div class="array-art" aria-hidden="true"><i></i><i></i><i></i></div>
         <div class="num" id="gnum"></div>
         <h2 id="gtitle"></h2>
         <p id="gmeta"></p>
@@ -262,7 +47,7 @@ details.raw pre { background: var(--code-bg); padding: 10px 12px; border-radius:
         <button class="tab" role="tab" data-tab="ask" aria-selected="false">Ask Claude<span class="dot" id="askdot" hidden></span></button>
         <button class="tab" role="tab" data-tab="ref" aria-selected="false">Reference</button>
       </div>
-      <div class="pane on" id="pane-problem"><div class="sheet"><h1 id="ptitle"></h1><div class="sheetmeta" id="pmeta"></div><div id="statement"></div></div></div>
+      <div class="pane on" id="pane-problem"><div class="sheet"><div class="sheetmeta" id="pmeta"></div><h2 id="ptitle"></h2><div id="statement"></div></div></div>
       <div class="pane" id="pane-hints"><div id="hintlist" class="sheet"></div><button class="btn" id="hintbtn"></button><p class="note" id="hintnote" style="margin-top:12px"></p></div>
       <div class="pane ask" id="pane-ask">
         <section>
@@ -283,16 +68,17 @@ details.raw pre { background: var(--code-bg); padding: 10px 12px; border-radius:
     <div class="drag-x" id="dragx" title="Drag to resize"></div>
 
     <section id="right">
+      <div class="filebar"><span class="code-icon" aria-hidden="true">&lt;/&gt;</span><span id="path"></span><span id="savestate"></span></div>
       <div id="edhead">
-        <span id="path"></span>
-        <span id="savestate"></span>
         <span id="clock" title="Time on this problem"></span>
+        <button class="btn" id="pausebtn" hidden>Pause</button>
         <button class="btn danger" id="resetbtn" title="Archive this attempt and start again from the empty stub">Reset</button>
         <button class="btn primary" id="runbtn" title="Cmd/Ctrl + Enter">Run tests</button>
       </div>
       <div id="clockbar"><i></i></div>
       <div id="editor"></div>
       <div class="drag-y" id="dragy" title="Drag to resize"></div>
+      <h2 class="results-title">Test results</h2>
       <div id="results"></div>
     </section>
   </main>
@@ -305,11 +91,20 @@ details.raw pre { background: var(--code-bg); padding: 10px 12px; border-radius:
 "use strict";
 const TOKEN = "__MLC_TOKEN__";
 const $ = (id) => document.getElementById(id);
-const tutorial = new URLSearchParams(location.search).get("section") === "tutorial";
-$(tutorial ? "tutorial-link" : "practice-link").setAttribute("aria-current", "page");
+const section = new URLSearchParams(location.search).get("section");
+const tutorial = section === "tutorial" || section === "numpy";
+const libraryToggle = $("library-toggle");
+function setLibraryOpen(open) {
+  $("side").classList.toggle("expanded", open);
+  libraryToggle.setAttribute("aria-expanded", String(open));
+}
+libraryToggle.addEventListener("click", () => setLibraryOpen(libraryToggle.getAttribute("aria-expanded") !== "true"));
+const sectionLink = $(tutorial ? section + "-link" : "practice-link");
+sectionLink.setAttribute("aria-current", "page");
 if (tutorial) {
   document.body.classList.add("tutorial");
-  document.title = "PyTorch tutorial";
+  document.title = sectionLink.textContent;
+  $("library-title").textContent = section === "numpy" ? "NumPy lessons" : "PyTorch lessons";
   $("plist").setAttribute("aria-label", "Tutorial lessons");
   $("gstart").textContent = "Open lesson";
   $("gate-note").textContent = "Work through the example, then try the exercise in the editor.";
@@ -322,6 +117,7 @@ const mmss = (s) => { s = Math.max(0, Math.floor(s)); return s >= 3600 ? Math.fl
 let problems = [], cur = null, detail = null;
 let cm = null, plain = null, settingCode = false, dirty = false, saveTimer = null, running = false;
 let clockBase = null, qTimer = null, seenReview = null, resetArmed = null;
+let changingPause = false, pendingNote = null, saveQueue = Promise.resolve();
 
 async function api(path, body) {
   const opt = { headers: { "X-MLC-Token": TOKEN } };
@@ -339,6 +135,7 @@ function fatal(msg) { const f = $("fatal"); f.textContent = msg; f.style.display
 /* ---------- sidebar ---------- */
 function mark(p) {
   if (p.solved) return ['solved', !tutorial && p.first_try ? "✓ first try" : "✓"];
+  if (p.status === "paused") return ['started', "paused"];
   if (p.status === "progress") return ['progress', p.last[0] + "/" + p.last[1]];
   if (p.status === "started") return ['started', "started"];
   return ['', ""];
@@ -346,16 +143,22 @@ function mark(p) {
 function renderList() {
   const solved = problems.filter((p) => p.solved).length;
   $("tally").textContent = solved + " of " + problems.length + (tutorial ? " lessons complete" : " solved");
+  $("library-progress").max = problems.length || 1;
+  $("library-progress").value = solved;
+  let skill = null;
   $("plist").innerHTML = problems.map((p) => {
     const [cls, txt] = mark(p);
     const sub = [p.lib, p.minutes + " min"];
     if (!tutorial && p.solved && p.solve_secs != null) sub.push("took " + mmss(p.solve_secs));
-    return '<button class="pitem" data-id="' + p.id + '" aria-current="' + (p.id === cur) + '">' +
+    // tutorial lessons are grouped under the skill they train
+    let head = "";
+    if (tutorial && p.skill && p.skill !== skill) { skill = p.skill; head = '<div class="pgroup">' + esc(skill) + "</div>"; }
+    return head + '<button class="pitem" data-id="' + p.id + '" aria-current="' + (p.id === cur) + '">' +
       '<span class="num">' + p.num + '</span><span class="name">' + esc(p.title) + '</span>' +
       '<span class="mark ' + cls + '">' + txt + '</span><span class="sub">' + esc(sub.join(", ")) + '</span></button>';
   }).join("");
 }
-$("plist").addEventListener("click", (e) => { const b = e.target.closest(".pitem"); if (b) openProblem(b.dataset.id); });
+$("plist").addEventListener("click", (e) => { const b = e.target.closest(".pitem"); if (b) { setLibraryOpen(false); openProblem(b.dataset.id); } });
 let setupTimer = null;
 function renderEnv(env, setup) {
   const row = (name, v) => '<span class="' + (v ? "" : "missing") + '">' + name + " " + (v || "not installed") + "</span>";
@@ -367,6 +170,7 @@ function renderEnv(env, setup) {
     '<button class="btn" id="setupbtn">' + (st === "failed" ? "Try the install again" : "Install numpy and torch") + '</button>' +
     '<span class="why">Goes into a private environment in ~/.mlc-practice. Nothing else on your computer changes.</span>';
   $("env").innerHTML = h;
+  if (missing || st === "running") $("runtime").open = true;
   const pre = $("env").querySelector("pre"); if (pre) pre.scrollTop = pre.scrollHeight;
   const b = $("setupbtn");
   if (b) b.addEventListener("click", async () => { const r = await api("setup", {}); renderEnv(r.env, r); watchSetup(); });
@@ -382,10 +186,11 @@ function watchSetup() {
 }
 async function refreshState() {
   const s = await api("state");
-  if (tutorial && !s.lessons) {
+  problems = section === "numpy" ? s.numpy_lessons : tutorial ? s.lessons : s.problems;
+  if (tutorial && !problems) {
     throw new Error("Restart the practice server with python3 mlc.py serve, then reload this page to open the tutorial.");
   }
-  problems = tutorial ? s.lessons : s.problems; renderEnv(s.env, s.setup); renderList();
+  renderEnv(s.env, s.setup); renderList();
 }
 
 /* ---------- editor ---------- */
@@ -429,34 +234,46 @@ async function saveNow() {
   clearTimeout(saveTimer);
   if (!dirty || !detail || !detail.started) return;
   const id = cur, code = getCode();
-  const r = await api("problem/" + id + "/save", { code });
+  const r = await queueWrite("problem/" + id + "/save", { code });
   if (id === cur) { detail.code_mtime = r.code_mtime; if (getCode() === code) { dirty = false; $("savestate").textContent = "Saved"; } }
+}
+function queueWrite(path, body) {
+  saveQueue = saveQueue.catch(() => {}).then(() => api(path, body));
+  return saveQueue;
 }
 
 /* ---------- problem ---------- */
 async function openProblem(id) {
   if (dirty) await saveNow();
+  if (pendingNote) await saveNote();
   cur = id; location.hash = id.slice(0, 2);
   renderList();
-  showDetail(await api("problem/" + id), true);
+  const d = await api("problem/" + id);
+  if (id === cur) showDetail(d, true);
 }
+const startLabel = $("gstart").textContent, startNote = $("gate-note").textContent;
 function showDetail(d, fresh) {
   detail = d;
   const i = problems.findIndex((p) => p.id === d.id);
   if (i >= 0) { problems[i] = Object.assign(problems[i], pick(d)); renderList(); }
-  const gate = !d.started;
+  const gate = !d.started || d.paused;
+  $("pausebtn").hidden = d.paused === undefined || !d.started || d.solved;
   $("gate").classList.toggle("on", gate);
+  $("gate").classList.toggle("paused", !!d.paused);
   $("left").style.display = $("right").style.display = $("dragx").style.display = gate ? "none" : "";
   if (gate) {
     $("gnum").textContent = (tutorial ? "Lesson " : "Problem ") + d.num;
-    $("gtitle").textContent = d.title;
-    $("gmeta").textContent = tutorial ? "About " + d.minutes + " minutes." : "Uses " + d.lib + ". Target time " + d.minutes + " minutes.";
-    return;
+    $("gtitle").textContent = d.paused ? (tutorial ? "Lesson paused" : "Practice paused") : d.title;
+    $("gmeta").textContent = d.paused ? d.title : tutorial ? "About " + d.minutes + " minutes." : d.lib + " · " + d.minutes + " min";
+    $("gstart").textContent = d.paused ? "Resume" : startLabel;
+    $("gate-note").textContent = d.paused ? (tutorial ? "Your place is saved." : "Active time · " + mmss(d.elapsed_s)) : startNote;
+    if (!d.started) return;
   }
   $("ptitle").textContent = d.title;
-  $("pmeta").textContent = tutorial ? "Lesson " + d.num + " · about " + d.minutes + " minutes" : "Problem " + d.num + ", " + d.lib + ", target " + d.minutes + " minutes";
+  $("pmeta").textContent = tutorial ? "Lesson " + d.num + " · about " + d.minutes + " minutes" : "Problem " + d.num + " · " + d.lib + " · " + d.minutes + " min";
   $("statement").innerHTML = md(d.statement.replace(/^# .*\n/, "").replace(/<!--[\s\S]*?-->\n?/, ""));
   $("path").textContent = d.path;
+  $("path").title = d.path;
   $("saytext").textContent = "review " + d.num;
   if (fresh) {
     setCode(d.code);
@@ -466,13 +283,38 @@ function showDetail(d, fresh) {
     $("askdot").hidden = true;
     renderResults(d.last_run);
     disarmReset();
-    if (cm) { cm.refresh(); cm.focus(); }
+    if (cm && !gate) { cm.refresh(); cm.focus(); }
   }
   renderHints(); renderReview(); renderRef(); startClock();
 }
 const pick = (d) => ({ status: d.status, started: d.started, solved: d.solved, first_try: d.first_try, runs: d.runs, solve_secs: d.solve_secs, last: d.last, hints_used: d.hints_used, peeked: d.peeked });
 
-$("gstart").addEventListener("click", async () => showDetail(await api("problem/" + cur + "/start", {}), true));
+async function changePause(action) {
+  if (running || changingPause) return;
+  changingPause = true;
+  $("app").inert = true;
+  let updated = false;
+  const id = cur;
+  try {
+    await saveNow();
+    await saveNote();
+    const d = await api("problem/" + id + "/" + action, {});
+    if (id === cur) { showDetail(d, false); updated = true; }
+  } finally {
+    changingPause = false;
+    $("app").inert = false;
+    if (updated && detail.paused) $("gstart").focus();
+    if (updated && !detail.paused) {
+      if (cm) { cm.refresh(); cm.focus(); }
+      else plain.focus();
+    }
+  }
+}
+$("pausebtn").addEventListener("click", () => changePause("pause"));
+$("gstart").addEventListener("click", async () => {
+  if (detail.paused) return changePause("resume");
+  showDetail(await api("problem/" + cur + "/start", {}), true);
+});
 
 function renderHints() {
   const d = detail;
@@ -514,9 +356,19 @@ document.querySelector(".tabs").addEventListener("click", (e) => { const t = e.t
 $("questions").addEventListener("input", () => {
   $("qsaved").textContent = "Saving…";
   clearTimeout(qTimer);
-  const id = cur;
-  qTimer = setTimeout(async () => { await api("problem/" + id + "/questions", { text: $("questions").value }); if (id === cur) $("qsaved").textContent = "Saved to questions.md"; }, 600);
+  pendingNote = { id: cur, text: $("questions").value };
+  qTimer = setTimeout(saveNote, 600);
 });
+async function saveNote() {
+  clearTimeout(qTimer);
+  const note = pendingNote;
+  if (!note) return;
+  await queueWrite("problem/" + note.id + "/questions", { text: note.text });
+  if (pendingNote === note) {
+    pendingNote = null;
+    if (cur === note.id) $("qsaved").textContent = "Saved to questions.md";
+  }
+}
 $("saycopy").addEventListener("click", async () => {
   const t = $("saytext").textContent;
   try { await navigator.clipboard.writeText(t); } catch (e) { const r = document.createRange(); r.selectNodeContents($("saytext")); getSelection().removeAllRanges(); getSelection().addRange(r); document.execCommand("copy"); }
@@ -526,7 +378,7 @@ $("saycopy").addEventListener("click", async () => {
 /* ---------- clock ---------- */
 function startClock() { clockBase = detail.elapsed_s == null ? null : { s: detail.elapsed_s, at: Date.now() }; tick(); }
 function tick() {
-  if (tutorial || !detail || !detail.started) return;
+  if (tutorial || !detail || !detail.started || detail.paused) return;
   const c = $("clock"), bar = $("clockbar"), target = detail.minutes * 60;
   let secs = null, cls = "";
   if (detail.solved) { secs = detail.solve_secs; cls = "done"; c.textContent = secs == null ? "Solved" : "Solved in " + mmss(secs); }
@@ -539,8 +391,9 @@ setInterval(tick, 1000);
 
 /* ---------- running tests ---------- */
 async function runTests() {
-  if (running || !detail || !detail.started) return;
+  if (running || changingPause || !detail || !detail.started || detail.paused) return;
   running = true; clearTimeout(saveTimer);
+  $("pausebtn").disabled = true;
   const btn = $("runbtn"); btn.disabled = true; btn.textContent = "Running…";
   const id = cur, code = getCode();
   try {
@@ -549,7 +402,7 @@ async function runTests() {
     if (getCode() === code) { dirty = false; $("savestate").textContent = "Saved"; }
     showDetail(r.detail, false);
     renderResults(r.run, r.solved_now);
-  } finally { running = false; btn.disabled = false; btn.textContent = "Run tests"; }
+  } finally { running = false; $("pausebtn").disabled = false; btn.disabled = false; btn.textContent = "Run tests"; }
 }
 $("runbtn").addEventListener("click", runTests);
 
@@ -609,10 +462,10 @@ window.addEventListener("beforeunload", () => { if (dirty && detail && detail.st
 
 // Pick up what changes on disk: a review Claude wrote, or the file edited in another editor.
 async function poll() {
-  if (document.hidden || !detail || !detail.started || running) return;
-  const id = cur; let d;
+  if (document.hidden || !detail || !detail.started || running || changingPause) return;
+  const id = cur, previous = detail; let d;
   try { d = await api("problem/" + id); } catch (e) { return; }
-  if (id !== cur) return;
+  if (id !== cur || previous !== detail || changingPause) return;
   if (d.review_mtime !== detail.review_mtime) {
     detail.review = d.review; detail.review_mtime = d.review_mtime; renderReview();
     const onAsk = $("pane-ask").classList.contains("on");
@@ -620,6 +473,10 @@ async function poll() {
   }
   if (!dirty && d.code_mtime !== detail.code_mtime && d.code !== getCode()) { const pos = cm && cm.getCursor(); setCode(d.code); if (pos) cm.setCursor(pos); }
   detail.code_mtime = d.code_mtime;
+  if (d.paused !== detail.paused || d.solved !== detail.solved) {
+    showDetail(d, false);
+    if (!d.paused && cm) cm.refresh();
+  }
 }
 setInterval(poll, 5000);
 document.addEventListener("visibilitychange", poll);

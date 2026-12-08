@@ -1,7 +1,9 @@
-# ML Coding Practice Bench
+# General ML Coding Prep
 
-Prep for the Meta AI Search ML coding round. The goal is not to learn new concepts; it is
-to turn "I know how this works" back into "I can write it correctly in fifteen minutes".
+Practice implementing machine learning algorithms for coding interviews in Python, NumPy,
+and PyTorch. Start with array operations such as masked means, per-row indexing, and
+shuffled batches. Then use those skills to train models, evaluate predictions, build
+retrievers, or implement transformer layers.
 
 ## Quick start
 
@@ -20,6 +22,24 @@ whether numpy and torch are available. If either is missing, press **Install num
 torch** there (or run `python3 mlc.py setup`). That creates a private environment in
 `~/.mlc-practice/venv` and installs both into it; nothing else on your computer changes,
 and from then on the tests run in that environment. To undo it, delete `~/.mlc-practice`.
+
+## NumPy tutorial
+
+Choose **NumPy tutorial** in the sidebar or run `python3 mlc.py tutorial numpy` to list nine lessons, grouped by the skill they train. Each has a worked example, a shape prediction, an exercise, hints, and runnable tests. Start with `python3 mlc.py start N1` and check your solution with `python3 mlc.py test N1`.
+
+| Skill | Lesson | What you practice | Practice problems |
+|---|---|---|---|
+| Broadcasting | N1 | Per-feature offsets and per-example weights | 00, 02 |
+| Broadcasting | N2 | Drills: predict twelve shapes, write five one-liners, then answer checked follow-ups on why they work | 00 |
+| Broadcasting | N3 | Insert singleton axes to compare all pairs of vectors | 00, 03 |
+| Axis reductions | N4 | Reduce rows with `axis` and `keepdims` for a stable softmax | 00, 01 |
+| Indexing and masking | N5 | Mask invalid scores and gather the best choice per row | 00, 04 |
+| Sorting and top-k | N6 | `argsort`, `argpartition` and `take_along_axis` for the top k per row | 00, 04, 05 |
+| Reshaping and axes | N7 | Split, reorder and merge axes with `reshape` and `transpose` | 10 |
+| Matrix products | N8 | Batched `@` and `einsum` for query-key scores | 04, 10 |
+| Numerical stability | N9 | Log-sum-exp and a log-softmax that stays finite | 01, 11 |
+
+N2 is different from the others: it has three parts in one file. You predict result shapes without running NumPy, implement five functions whose tests use square inputs to expose a wrong axis, and then fill in follow-up answers that the tests also check. After it, say `review N2` in the Claude chat.
 
 ## PyTorch tutorial
 
@@ -46,6 +66,7 @@ From the terminal, run `python3 mlc.py tutorial` to list the lessons, `python3 m
 | Editor | Your `solution.py`. It saves by itself as you type; Cmd/Ctrl + S saves at once |
 | Run tests | Cmd/Ctrl + Enter. One square per test, then each failing test with its message and the line of your code that raised |
 | Clock | Time on this problem against the target; it stops when every test passes |
+| Pause / Resume | Pause saves pending edits and opens a break screen. Resume returns to the exercise. Active time excludes breaks, including time spent with the page closed. |
 | Hints tab | Three canned hints, from a nudge to nearly the full answer, opened one at a time |
 | Ask Claude tab | A box for your questions, and Claude's review of this problem once you have asked for one |
 | Reference tab | The reference solution (opening it is recorded) |
@@ -125,16 +146,37 @@ Say this in the chat:
 | 07 | BM25 + inverted index | python | The lexical retrieval baseline |
 | 08 | MLP with manual backprop | numpy | Chain rule, shapes, gradient checking |
 | 09 | PyTorch drills | torch | `gather`, masks, padding, the training step |
-| 10 | Attention / multi-head | torch | The most likely question for an LLM role |
+| 10 | Attention / multi-head | torch | Scaled dot-product attention, masking, and splitting attention heads |
 | 11 | InfoNCE contrastive loss | torch | How dual-encoder retrievers are trained |
 | 12 | Decoding: temperature / top-k / top-p | torch | The generation side |
 | 13 | Mini GPT | torch | Assembling and training a transformer |
 | 14 | Rotary position embeddings (RoPE) | torch | Rotating adjacent channel pairs at arbitrary positions |
 | 15 | Grouped-query attention (GQA) | torch | Sharing KV heads across groups of query heads |
 | 16 | KV cache for chunked decoding | torch | Matching full causal attention across chunk boundaries |
+| 17 | Multi-head cross-attention | torch | Attending to encoder states and reusing projected source keys and values |
+| 18 | Masked attention | numpy | Combine causal and padding masks, predict how masking affects outputs, and prevent leakage between packed documents |
+| 19 | GRPO loss | torch | Normalize rewards within each prompt and implement the clipped policy objective with a reference KL penalty |
+| 20 | OPD loss | torch | Train on student-sampled tokens using a frozen teacher's log probabilities and a reverse-KL policy gradient |
+| 21 | LayerNorm | torch | Normalize trailing feature dimensions independently for each token and learn the affine transform |
+| 22 | BatchNorm1d | torch | Normalize per channel and maintain running statistics for inference |
+| 23 | Average precision | python | Evaluate a displayed ranking, account for missing positives, and handle tied model scores |
+| 24 | Sampling without replacement | python | Draw k balls by filling each selected slot from the tail, then explore urn simulation and reservoir sampling |
+| 25 | Multi-head attention from scratch | torch | Write all four projections, split and merge heads, and implement masked scaled dot-product attention |
+| 26 | K-nearest-neighbor classification | numpy | Select neighbors and resolve distance and voting ties |
+| 27 | Sparse dot products and matrix multiplication | python | Accumulate contributions from overlapping nonzero coordinates |
+| 28 | Conv2d and Gaussian image filtering | numpy | Contract image patches and implement a normalized blur |
+| 29 | AdamW and a warmup-cosine schedule | numpy | Track optimizer moments, decouple weight decay, and schedule the learning rate |
+| 30 | Beam search | numpy | Expand live prefixes, retire EOS, and rank completed sequences |
+| 31 | Rolling mean and local minimum | python | Maintain a streaming window and find a local minimum in logarithmic time |
+| 32 | LayerNorm backward and RMSNorm | numpy | Derive input and affine gradients and check them by finite differences |
 
-Suggested order: 00 → 01–03 → 09 → 10 → 04–07 → 11 → 08 → 12 → 13 → 14–16. Do the two drill sets
-(00 and 09) first; everything after them goes more smoothly.
+## Practice paths
+
+| Focus | Suggested order |
+|---|---|
+| ML fundamentals | Start with NumPy drills (00), implement softmax and logistic regression (01–02), then practice clustering (03), evaluation (06), and backpropagation (08). |
+| Search and ranking | Implement dense retrieval (04), measure ranking quality (05), build a lexical index (07), then try contrastive training (09 → 11). |
+| Transformers and generation | Start with PyTorch drills and attention (09–10), implement sampling and a mini GPT (12–13), then explore position embeddings, attention variants, and KV caching (14–17). |
 
 ## Practicing the way the interview runs
 

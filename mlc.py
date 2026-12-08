@@ -171,8 +171,8 @@ def all_problems():
     return sorted(p for p in PROBLEMS.iterdir() if p.is_dir() and re.match(r"\d\d_", p.name))
 
 
-def all_lessons():
-    return sorted(TUTORIALS.glob("T[1-9]_*"))
+def all_lessons(prefix="[NT]"):
+    return sorted(TUTORIALS.glob(prefix + "[1-9]_*"))
 
 
 def reference_path(p):
@@ -183,7 +183,7 @@ def resolve(key):
     """'3', '03', 'kmeans', '03_kmeans' -> problem directory."""
     probs = all_problems()
     key = str(key).strip().rstrip("/").split("/")[-1]
-    if re.fullmatch(r"T[1-9](?:_.*)?", key, re.I):
+    if re.fullmatch(r"[NT][1-9](?:_.*)?", key, re.I):
         hits = [p for p in all_lessons() if key.lower() in (p.name[:2].lower(), p.name.lower())]
     elif key.isdigit():
         hits = [p for p in probs if int(p.name[:2]) == int(key)]
@@ -204,7 +204,7 @@ def meta(pdir):
         text = f.read_text(encoding="utf-8")
         t = re.search(r"^#\s+(.*)$", text, re.M)
         if t:
-            m["title"] = re.sub(r"^T?\d+\s*[·.\-]\s*", "", t.group(1)).strip()
+            m["title"] = re.sub(r"^[NT]?\d+\s*[·.\-]\s*", "", t.group(1)).strip()
         c = re.search(r"<!--(.*?)-->", text, re.S)
         if c:
             for part in c.group(1).split("|"):
@@ -237,7 +237,16 @@ def log(event, pid, **kw):
 
 def fresh():
     return {"started": None, "runs": 0, "last": None, "solved": None, "solve_secs": None,
-            "first_try": None, "hints": 0, "peeked": False}
+            "first_try": None, "hints": 0, "peeked": False, "paused_at": None, "break_secs": 0}
+
+
+def active_seconds(state, at):
+    if state["started"] is None:
+        return None
+    if state["solved"]:
+        return state["solve_secs"]
+    end = state["paused_at"] or at
+    return max(0, int((end - state["started"]).total_seconds()) - state["break_secs"])
 
 
 def load_state():
@@ -260,15 +269,20 @@ def load_state():
         elif ev == "start":
             if s["started"] is None:
                 s["started"] = ts
+        elif ev == "pause" and s["started"] and not s["solved"] and not s["paused_at"]:
+            s["paused_at"] = ts
+        elif ev == "resume" and s["paused_at"]:
+            s["break_secs"] += max(0, int((ts - s["paused_at"]).total_seconds()))
+            s["paused_at"] = None
         elif ev == "test" and not r.get("partial"):
             s["runs"] += 1
             s["last"] = (r.get("passed", 0), r.get("total", 0))
             if s["solved"] is None and r.get("total") and r.get("passed") == r.get("total"):
+                s["solve_secs"] = active_seconds(s, ts)
+                s["paused_at"] = None
                 s["solved"] = ts
                 s["first_try"] = s["runs"] == 1
                 s["solves"] += 1
-                if s["started"] is not None:
-                    s["solve_secs"] = int((ts - s["started"]).total_seconds())
         elif ev == "hint":
             s["hints"] = max(s["hints"], r.get("n", 0))
         elif ev == "ref":
@@ -298,11 +312,16 @@ def count_questions(pdir):
 
 def cmd_tutorial(args):
     st = load_state()
-    print(bold("PyTorch tutorial"))
-    for p in all_lessons():
+    title, prefix = ("NumPy", "N") if args.track == "numpy" else ("PyTorch", "T")
+    print(bold(title + " tutorial"))
+    skill = None
+    for p in all_lessons(prefix):
         summary = problem_summary(p, st)
-        print("%s  %-48s %2d min  %s" % (summary["num"], summary["title"], summary["minutes"], summary["status"]))
-    print("Start a lesson with python3 mlc.py start T1.")
+        if summary["skill"] and summary["skill"] != skill:      # lessons are grouped by the skill they train
+            skill = summary["skill"]
+            print(dim(skill))
+        print("%s  %-52s %2d min  %s" % (summary["num"], summary["title"], summary["minutes"], summary["status"]))
+    print("Start a lesson with python3 mlc.py start %s1." % prefix)
 
 
 def cmd_list(args):
@@ -315,6 +334,8 @@ def cmd_list(args):
         if s["solved"]:
             status = green("✓ solved") + (green(" (first try)") if s["first_try"] else "")
             solved += 1
+        elif s["paused_at"]:
+            status = yellow("paused")
         elif s["last"]:
             status = yellow("in progress %d/%d" % s["last"])
         elif s["started"] or (p / "solution.py").exists():
@@ -340,6 +361,7 @@ def cmd_list(args):
     print()
     print("Solved %d/%d.   Start a problem: python3 mlc.py start <#>    Next unsolved: python3 mlc.py next" % (solved, len(rows) - 1))
     print("PyTorch tutorial: python3 mlc.py tutorial")
+    print("NumPy tutorial: python3 mlc.py tutorial numpy")
 
 
 def open_in_editor(paths):
@@ -362,6 +384,8 @@ def cmd_start(args):
     st = load_state().get(p.name)
     if not st or st["started"] is None:
         log("start", p.name)
+    elif st["paused_at"]:
+        log("resume", p.name)
     m = meta(p)
     if not args.quiet:
         print((p / "problem.md").read_text(encoding="utf-8"))
@@ -432,7 +456,7 @@ def execute_tests(p, target, k=None, timeout=120, echo=True):
 def record_test(p, result, text, k=None):
     """Append a test run to the log and save its output. Returns (state before the run, elapsed_s, run_no)."""
     st = load_state().get(p.name) or fresh()
-    elapsed = int((now() - st["started"]).total_seconds()) if st["started"] else None
+    elapsed = active_seconds(st, now())
     run_no = st["runs"] + (0 if k else 1)
     log("test", p.name, passed=result["passed"], total=result["total"], failed=result.get("failed", []),
         todo=result.get("todo", []), error=result.get("error"), elapsed_s=elapsed, partial=bool(k))
@@ -570,6 +594,8 @@ def problem_summary(p, st):
     started = bool(s["started"]) or (p / "solution.py").exists()
     if s["solved"]:
         status = "solved"
+    elif s["paused_at"]:
+        status = "paused"
     elif s["last"]:
         status = "progress"
     elif started:
@@ -578,11 +604,12 @@ def problem_summary(p, st):
         status = "new"
     return {
         "id": p.name, "num": p.name[:2], "title": m["title"], "lib": m["lib"], "minutes": m["minutes"],
-        "level": m["level"], "status": status, "started": started, "solved": bool(s["solved"]),
+        "level": m["level"], "skill": m.get("skill", ""), "status": status, "started": started, "solved": bool(s["solved"]),
         "first_try": bool(s["first_try"]), "runs": s["runs"], "solve_secs": s["solve_secs"],
         "hints_used": s["hints"], "peeked": s["peeked"], "solves": s["solves"],
         "last": list(s["last"]) if s["last"] else None,
-        "elapsed_s": int((now() - s["started"]).total_seconds()) if s["started"] and not s["solved"] else None,
+        "paused": bool(s["paused_at"]),
+        "elapsed_s": active_seconds(s, now()) if not s["solved"] else None,
     }
 
 
@@ -638,7 +665,8 @@ def cmd_serve(args):
         if method == "GET" and parts == ["state"]:
             st = load_state()
             return 200, {"problems": [problem_summary(p, st) for p in all_problems()],
-                         "lessons": [problem_summary(p, st) for p in all_lessons()],
+                         "lessons": [problem_summary(p, st) for p in all_lessons("T")],
+                         "numpy_lessons": [problem_summary(p, st) for p in all_lessons("N")],
                          "env": env_info(), "setup": {"state": job["state"], "log": job["log"][-12:]}}
         if parts == ["setup"]:
             if method == "POST" and job["state"] != "running":
@@ -665,6 +693,21 @@ def cmd_serve(args):
                 return 200, problem_detail(p)
             if method != "POST":
                 return 405, {"error": "method not allowed"}
+            if action in ("pause", "resume"):
+                if not run_lock.acquire(False):
+                    return 409, {"error": "Wait for the current test run to finish."}
+                try:
+                    state = load_state().get(p.name) or fresh()
+                    if not state["started"] and not state["solved"] and sol.exists():
+                        log("start", p.name)
+                        state = load_state()[p.name]
+                    if state["solved"] or not state["started"]:
+                        return 409, {"error": "Only an active attempt can be paused or resumed."}
+                    if bool(state["paused_at"]) != (action == "pause"):
+                        log(action, p.name)
+                    return 200, problem_detail(p)
+                finally:
+                    run_lock.release()
             if action == "start":
                 if not sol.exists():
                     shutil.copyfile(str(p / "_stub.py"), str(sol))
@@ -676,13 +719,15 @@ def cmd_serve(args):
                 sol.write_text(body.get("code", ""), encoding="utf-8")
                 return 200, {"code_mtime": sol.stat().st_mtime}
             if action == "test":
-                if "code" in body:
-                    sol.write_text(body["code"], encoding="utf-8")
-                if not sol.exists():
-                    return 409, {"error": "start the problem first"}
                 if not run_lock.acquire(False):
                     return 409, {"error": "a test run is already in progress"}
                 try:
+                    if (load_state().get(p.name) or fresh())["paused_at"]:
+                        return 409, {"error": "Resume the attempt before running tests."}
+                    if "code" in body:
+                        sol.write_text(body["code"], encoding="utf-8")
+                    if not sol.exists():
+                        return 409, {"error": "start the problem first"}
                     result, text, timed_out = execute_tests(p, sol, None, int(body.get("timeout", 120)), echo=False)
                     st, elapsed, run_no = record_test(p, result, text)
                 finally:
@@ -894,7 +939,8 @@ def main():
     sp = sub.add_parser("serve", help="open the browser interface")
     sp.add_argument("--port", type=int, default=8765)
     sp.add_argument("--no-open", action="store_true", help="do not open a browser tab")
-    sub.add_parser("tutorial", help="list the PyTorch preparation lessons")
+    tutorial = sub.add_parser("tutorial", help="list the PyTorch or NumPy preparation lessons")
+    tutorial.add_argument("track", nargs="?", default="pytorch", choices=("pytorch", "numpy"))
     sub.add_parser("list", help="list problems and progress")
     sp = sub.add_parser("start", help="start a problem")
     sp.add_argument("id")
